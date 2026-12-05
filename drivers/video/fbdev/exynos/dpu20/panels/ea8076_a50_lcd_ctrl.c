@@ -1643,6 +1643,63 @@ static ssize_t actual_mask_brightness_show(struct device *dev,
 }
 
 static DEVICE_ATTR(actual_mask_brightness, 0444, actual_mask_brightness_show, NULL);
+
+static ssize_t mask_layer_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	struct decon_device *decon = get_decon_drvdata(0);
+
+	return sprintf(buf, "%d\n", decon ? decon->current_mask_layer : 0);
+}
+
+static ssize_t mask_layer_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t size)
+{
+	struct lcd_info *lcd = dev_get_drvdata(dev);
+	struct decon_device *decon = get_decon_drvdata(0);
+	unsigned int value;
+	int rc;
+
+	if (!decon)
+		return -ENODEV;
+
+	rc = kstrtouint(buf, 0, &value);
+	if (rc < 0)
+		return rc;
+
+	if (lcd->state == PANEL_STATE_SUSPENED)
+		return -EINVAL;
+
+	if (value && !decon->current_mask_layer) {
+		decon->force_mask_layer = true;
+		decon->current_mask_layer = true;
+		lcd->trans_dimming = TRANS_DIMMING_OFF;
+		lcd->acl_dimming = ACL_DIMMING_OFF;
+		lcd->acl_dimming_update_req = 1;
+		dsim_panel_set_brightness(lcd, 1);
+		mutex_lock(&lcd->lock);
+		lcd->actual_mask_brightness = lcd->mask_brightness;
+		mutex_unlock(&lcd->lock);
+		sysfs_notify(&lcd->ld->dev.kobj, NULL, "actual_mask_brightness");
+	} else if (!value && decon->current_mask_layer) {
+		decon->force_mask_layer = false;
+		decon->current_mask_layer = false;
+		lcd->acl_dimming = ACL_DIMMING_ON;
+		lcd->acl_dimming_update_req = 1;
+		dsim_panel_set_brightness(lcd, 1);
+		lcd->trans_dimming = TRANS_DIMMING_ON;
+		mutex_lock(&lcd->lock);
+		lcd->actual_mask_brightness = 0;
+		mutex_unlock(&lcd->lock);
+		sysfs_notify(&lcd->ld->dev.kobj, NULL, "actual_mask_brightness");
+	} else {
+		decon->force_mask_layer = !!value;
+	}
+
+	return size;
+}
+
+static DEVICE_ATTR(mask_layer, 0644, mask_layer_show, mask_layer_store);
 #endif
 
 #ifdef CONFIG_SUPPORT_POC_FLASH
@@ -1752,6 +1809,7 @@ static struct attribute *lcd_sysfs_attributes[] = {
 #if defined(CONFIG_SUPPORT_MASK_LAYER)
 	&dev_attr_mask_brightness.attr,
 	&dev_attr_actual_mask_brightness.attr,
+	&dev_attr_mask_layer.attr,
 #endif
 #ifdef CONFIG_SUPPORT_POC_FLASH
 	&dev_attr_poc.attr,

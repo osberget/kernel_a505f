@@ -2594,6 +2594,9 @@ static bool decon_get_mask_layer(struct decon_device *decon,
 		}
 	}
 
+	if (decon->force_mask_layer)
+		mask = true;
+
 	/* normal -> mask set wait_mask_layer_trigger */
 	/* mask -> normal set wait_mask_layer_trigger */
 	if (mask != decon->current_mask_layer) {
