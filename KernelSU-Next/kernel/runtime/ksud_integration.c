@@ -957,7 +957,6 @@ int __maybe_unused ksu_handle_vfs_read(struct file **file_ptr, char __user **buf
 #define STAT_NATIVE 0
 #define STAT_STAT64 1
 
-__attribute__((cold))
 static noinline void ksu_common_newfstat_ret(unsigned int fd_int, void **statbuf_ptr, 
 			const int type, const char *syscall_name)
 {
